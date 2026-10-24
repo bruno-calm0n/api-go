@@ -1,0 +1,211 @@
+{
+  "info": {
+    "_postman_id": "b86b40ab-58b5-4cc1-9b48-7f2f0e77592e",
+    "name": "Users API - Estudo Go e SQLite",
+    "description": "Collection para exercitar os endpoints CRUD, health check e validações da API de usuários.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "item": [
+        {
+          "name": "Verificar saúde da API",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('retorna HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('indica estado saudável', function () { pm.expect(pm.response.json().status).to.eql('ok'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Users - CRUD",
+      "item": [
+        {
+          "name": "Criar usuário",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"João Silva\",\n  \"email\": \"joao@example.com\",\n  \"birth_date\": \"1995-06-15\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('retorna HTTP 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('retorna usuário com os campos esperados', function () { var user = pm.response.json(); pm.expect(user.id).to.be.a('number'); pm.expect(user.name).to.eql('João Silva'); pm.expect(user).to.have.property('email'); pm.expect(user.birth_date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); });",
+                  "if (pm.response.code === 201) { pm.collectionVariables.set('userId', pm.response.json().id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar usuários",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('retorna HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('retorna uma lista JSON', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar usuário por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/{{userId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('retorna HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('retorna o usuário solicitado', function () { pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('userId'))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atualizar usuário",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"João Silva Atualizado\",\n  \"email\": \"joao.atualizado@example.com\",\n  \"birth_date\": \"1995-06-15\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/users/{{userId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('retorna HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('retorna o nome atualizado', function () { pm.expect(pm.response.json().name).to.eql('João Silva Atualizado'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Excluir usuário",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/users/{{userId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('retorna HTTP 204', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Validation - Errors",
+      "item": [
+        {
+          "name": "Rejeitar e-mail inválido",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Teste\",\"email\":\"email-invalido\",\"birth_date\":\"1995-06-15\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('retorna HTTP 400', function () { pm.response.to.have.status(400); });", "pm.test('erro possui mensagem', function () { pm.expect(pm.response.json().error).to.be.a('string'); });"] } }]
+        },
+        {
+          "name": "Rejeitar data de nascimento futura",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Teste\",\"email\":\"teste@example.com\",\"birth_date\":\"2999-01-01\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('retorna HTTP 400', function () { pm.response.to.have.status(400); });"] } }]
+        },
+        {
+          "name": "Rejeitar JSON inválido",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('retorna HTTP 400', function () { pm.response.to.have.status(400); });"] } }]
+        },
+        {
+          "name": "Rejeitar ID inexistente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/999999999"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('retorna HTTP 404', function () { pm.response.to.have.status(404); });"] } }]
+        },
+        {
+          "name": "Rejeitar ID inválido",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/abc"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('retorna HTTP 400', function () { pm.response.to.have.status(400); });"] } }]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "userId", "value": "1", "type": "string" }
+  ]
+}
