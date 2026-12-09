@@ -1,116 +1,108 @@
 # API de usuários em Go
 
-API REST simples para cadastrar e gerenciar usuários com persistência local em SQLite. Este projeto foi criado **exclusivamente para fins de estudo e aprendizado**, com foco em APIs HTTP, validação, persistência e testes automatizados.
+## Sobre o projeto
 
-## Tecnologias
+API REST para cadastrar, listar, buscar, atualizar e excluir usuários (CRUD), com os dados salvos em um banco SQLite local. Cada usuário tem nome, e-mail e data de nascimento, e a API valida esses campos antes de gravar. Também há uma rota de health check que confirma se a aplicação e o banco estão funcionando.
 
-- Go 1.23 ou superior e Go Modules.
-- `net/http`, `database/sql`, `encoding/json` e `testing` da biblioteca padrão.
-- SQLite por meio do driver `modernc.org/sqlite`, uma implementação em Go sem dependência de biblioteca C externa. O driver é necessário porque a biblioteca padrão do Go não inclui um driver SQLite.
-- Postman Collection v2.1.
+Projeto criado para fins de estudo, com foco em APIs HTTP, validação, persistência e testes automatizados.
 
-## Pré-requisitos
+## Arquitetura
 
-- Go 1.23 ou superior instalado e disponível no `PATH`.
-- Não é necessário instalar SQLite, Docker, GCC ou configurar um servidor de banco para compilar, executar e testar a aplicação.
-- O detector de condições de corrida (`-race`) depende do suporte da plataforma/compilador C. No Windows, pode ser necessário instalar um toolchain GCC compatível e habilitar CGO.
+O projeto segue uma organização em camadas, em que cada camada conhece apenas a camada abaixo dela:
 
-## Instalação e execução
+- **Entrada (`cmd/api`)**: lê a configuração, abre o banco, monta as rotas e inicia o servidor HTTP com desligamento gracioso.
+- **Handlers HTTP (`internal/api`, `internal/health`)**: recebem a requisição, convertem JSON e devolvem respostas e erros em um formato padrão.
+- **Serviço (`internal/user/service.go`)**: concentra as regras de negócio e a validação dos dados do usuário.
+- **Repositório (`internal/user/repository.go`)**: executa as consultas SQL no banco.
+- **Banco de dados (`internal/database`)**: abre o SQLite e aplica a migration que cria a tabela `users`.
+- **Configuração (`internal/config`)**: lê `PORT` e `DATABASE_PATH` das variáveis de ambiente.
 
-Na pasta do projeto:
+## Diagrama
 
-```powershell
+```mermaid
+flowchart LR
+    C[Cliente<br/>cURL / Postman] -->|HTTP + JSON| R[Roteador<br/>net/http]
+    R -->|/users| H[Users Handler]
+    R -->|/health| HC[Health Handler]
+    H --> S[User Service<br/>regras e validação]
+    S --> RP[User Repository<br/>SQL]
+    RP --> DB[(SQLite<br/>data/users.db)]
+    HC --> DB
+```
+
+## Linguagens e tecnologias
+
+| Tipo | Item |
+| --- | --- |
+| Linguagem | Go 1.23 |
+| Linguagem | SQL (migration do banco) |
+| Servidor HTTP | `net/http` (biblioteca padrão) |
+| Banco de dados | SQLite, via driver `modernc.org/sqlite` (sem CGO) |
+| Acesso a dados | `database/sql` (biblioteca padrão) |
+| Testes | `testing` (biblioteca padrão) |
+| Ferramentas | Go Modules, Postman Collection v2.1 |
+
+## Como executar
+
+```bash
 go mod download
 go run ./cmd/api
 ```
 
-Na primeira execução, a aplicação cria automaticamente `data/users.db` e a tabela `users`. A inicialização seguinte reutiliza o banco e preserva os dados existentes. O diretório `data/` é ignorado pelo Git.
+Pré-requisito: Go 1.23 ou superior. Não é preciso instalar SQLite nem Docker. Na primeira execução o banco `data/users.db` é criado automaticamente, e a API sobe em `http://localhost:8080`.
 
-Configurações opcionais por variável de ambiente:
+Variáveis de ambiente opcionais:
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
-| `PORT` | `8080` | Porta HTTP da API, sem dois-pontos. |
+| `PORT` | `8080` | Porta HTTP da API. |
 | `DATABASE_PATH` | `data/users.db` | Caminho do arquivo SQLite. |
 
-Exemplo no PowerShell:
+Para rodar os testes e verificações:
 
-```powershell
-$env:PORT = "8090"
-$env:DATABASE_PATH = "data/estudo.db"
-go run ./cmd/api
-```
-
-Acesse `http://localhost:8080/health` para verificar a aplicação. O encerramento por Ctrl+C solicita o desligamento gracioso do servidor.
-
-## Testes e verificações
-
-```powershell
+```bash
 go test ./...
-go test -race ./...
-go build ./cmd/api
 go vet ./...
-go fmt ./...
 ```
 
-Os testes criam bancos temporários isolados e não alteram o banco local de desenvolvimento. `go test -race ./...` pode exigir CGO e um compilador C na plataforma utilizada.
+Os testes usam bancos temporários e não alteram o banco local.
 
-## Endpoints
+## Detalhes do projeto
 
-Todos os corpos e respostas de sucesso usam JSON, exceto `DELETE`, que responde sem corpo.
+### Endpoints
 
-| Método | Rota | Resultado esperado |
+| Método | Rota | Resultado |
 | --- | --- | --- |
-| `GET` | `/health` | `200` e `{"status":"ok"}`; `503` se não conseguir acessar o banco. |
-| `POST` | `/users` | Cria usuário, `201` e o objeto com ID gerado. |
-| `GET` | `/users` | Lista usuários, `200` e array JSON (inclusive `[]` sem registros). |
-| `GET` | `/users/{id}` | Retorna usuário, `200`; `400` para ID inválido ou `404` se não existir. |
-| `PUT` | `/users/{id}` | Atualização completa, `200`; `400` para dados/ID inválidos ou `404` se não existir. |
-| `DELETE` | `/users/{id}` | Exclui usuário, `204`; `400` para ID inválido ou `404` se não existir. |
+| `GET` | `/health` | `200` com `{"status":"ok"}`, ou `503` se o banco estiver indisponível. |
+| `POST` | `/users` | Cria usuário e retorna `201`. |
+| `GET` | `/users` | Lista usuários (`200`). |
+| `GET` | `/users/{id}` | Retorna o usuário (`200`), `400` para ID inválido ou `404`. |
+| `PUT` | `/users/{id}` | Atualiza o usuário (`200`), `400` ou `404`. |
+| `DELETE` | `/users/{id}` | Exclui o usuário (`204`), `400` ou `404`. |
 
-Os campos de criação e atualização são `name`, `email` e `birth_date` (`YYYY-MM-DD`). O `id` é gerado pelo banco e não pode ser enviado. Campos ausentes, extras, JSON malformado, e-mail inválido, data inválida ou futura resultam em `400`. Métodos não permitidos retornam `405`; rotas inexistentes retornam `404`. As mensagens de erro seguem o formato `{"error":"mensagem"}` e não expõem detalhes internos do banco.
+Os campos aceitos são `name`, `email` e `birth_date` (`YYYY-MM-DD`). Dados inválidos, campos extras ou data futura retornam `400`, e os erros seguem o formato `{"error":"mensagem"}`.
 
-Exemplo de criação:
+Exemplo:
 
-```json
-{
-  "name": "João Silva",
-  "email": "joao@example.com",
-  "birth_date": "1995-06-15"
-}
+```bash
+curl -X POST http://localhost:8080/users -H "Content-Type: application/json" \
+  -d '{"name":"João Silva","email":"joao@example.com","birth_date":"1995-06-15"}'
 ```
 
-Exemplo com cURL no PowerShell:
+### Postman
 
-```powershell
-curl.exe -X POST http://localhost:8080/users -H "Content-Type: application/json" -d '{"name":"João Silva","email":"joao@example.com","birth_date":"1995-06-15"}'
-curl.exe http://localhost:8080/users
-curl.exe http://localhost:8080/users/1
-curl.exe -X PUT http://localhost:8080/users/1 -H "Content-Type: application/json" -d '{"name":"João Silva Atualizado","email":"joao@example.com","birth_date":"1995-06-15"}'
-curl.exe -i -X DELETE http://localhost:8080/users/1
-```
+Importe `postman/users-api.postman_collection.json` no Postman. A variável `baseUrl` já aponta para `http://localhost:8080`, e `userId` é preenchida automaticamente pela requisição **Criar usuário**.
 
-## Postman
-
-Importe `postman/users-api.postman_collection.json` pelo menu **Import** do Postman. A variável de collection `baseUrl` já usa `http://localhost:8080`; a variável `userId` é preenchida automaticamente pela requisição **Criar usuário** quando ela retorna `201`.
-
-Ordem sugerida: **Verificar saúde da API**; em **Users - CRUD**, execute **Criar usuário**, **Listar usuários**, **Buscar usuário por ID**, **Atualizar usuário** e **Excluir usuário**. Em seguida, execute as requisições de **Validation - Errors**. A requisição de busca por ID da pasta de erros usa um ID improvável de existir (`999999999`).
-
-## Estrutura do projeto
+## Estrutura de pastas
 
 ```text
 .
-├── cmd/api/main.go
+├── cmd/api/            # ponto de entrada da aplicação
 ├── internal/
-│   ├── api/                 # handlers HTTP e formato comum de erros
-│   ├── config/              # configuração por ambiente
-│   ├── database/            # abertura SQLite e migration embarcada
-│   │   └── migrations/
-│   ├── health/              # health check e teste
-│   └── user/                # modelo, validação, persistência e testes
-├── postman/users-api.postman_collection.json
-├── .gitignore
-├── go.mod
-├── go.sum
-└── README.md
+│   ├── api/            # handlers HTTP e formato de erros
+│   ├── config/         # configuração por variáveis de ambiente
+│   ├── database/       # conexão SQLite e migrations
+│   ├── health/         # rota de health check
+│   └── user/           # modelo, serviço, repositório e testes
+└── postman/            # collection para testar a API
 ```
