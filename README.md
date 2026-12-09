@@ -19,28 +19,46 @@ O projeto segue uma organização em camadas, em que cada camada conhece apenas 
 
 ## Diagrama
 
-```mermaid
-flowchart LR
-    C[Cliente<br/>cURL / Postman] -->|HTTP + JSON| R[Roteador<br/>net/http]
-    R -->|/users| H[Users Handler]
-    R -->|/health| HC[Health Handler]
-    H --> S[User Service<br/>regras e validação]
-    S --> RP[User Repository<br/>SQL]
-    RP --> DB[(SQLite<br/>data/users.db)]
-    HC --> DB
-```
+![Diagrama de arquitetura do api-go](docs/arquitetura.svg)
 
 ## Linguagens e tecnologias
 
-| Tipo | Item |
-| --- | --- |
-| Linguagem | Go 1.23 |
-| Linguagem | SQL (migration do banco) |
-| Servidor HTTP | `net/http` (biblioteca padrão) |
-| Banco de dados | SQLite, via driver `modernc.org/sqlite` (sem CGO) |
-| Acesso a dados | `database/sql` (biblioteca padrão) |
-| Testes | `testing` (biblioteca padrão) |
-| Ferramentas | Go Modules, Postman Collection v2.1 |
+<table>
+  <tr>
+    <td align="center"><b>Linguagens</b></td>
+    <td>
+      <img src="https://img.shields.io/badge/Go-00ADD8?style=flat&logo=go&logoColor=white" alt="Go">
+      <img src="https://img.shields.io/badge/SQL-4479A1?style=flat" alt="SQL">
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>Back-end</b></td>
+    <td>
+      <img src="https://img.shields.io/badge/REST-0F172A?style=flat" alt="REST">
+      net/http (biblioteca padrão)
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>Banco de dados</b></td>
+    <td>
+      <img src="https://img.shields.io/badge/SQLite-003B57?style=flat&logo=sqlite&logoColor=white" alt="SQLite">
+      driver modernc.org/sqlite (sem CGO)
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>Testes</b></td>
+    <td>
+      <img src="https://img.shields.io/badge/Go_Test-00ADD8?style=flat&logo=go&logoColor=white" alt="Go Test">
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><b>Ferramentas</b></td>
+    <td>
+      <img src="https://img.shields.io/badge/Postman-FF6C37?style=flat&logo=postman&logoColor=white" alt="Postman">
+      Go Modules
+    </td>
+  </tr>
+</table>
 
 ## Como executar
 
